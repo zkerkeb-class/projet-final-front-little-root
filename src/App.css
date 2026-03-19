@@ -1,0 +1,166 @@
+:root {
+  --background-color: #87CEEB; /* Sky blue retro */
+  --header-bg: #4CAF50; /* Retro green */
+  --text-color: #000000;
+  --pixel-border: 4px solid #000;
+  --pixel-shadow: 4px 4px 0px #000;
+  --pixel-shadow-hover: 2px 2px 0px #000;
+}
+
+body {
+  margin: 0;
+  font-family: 'Press Start 2P', monospace;
+  background-color: var(--background-color);
+  color: var(--text-color);
+  /* Optional: image background with a pixel texture if we had one */
+}
+
+/* Global Pixel Art Class */
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  font-size: 1rem;
+  color: #000;
+  gap: 1.5rem;
+}
+
+.loading-sprite {
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  transform: scale(2); /* Make Gouda larger for the loading screen */
+}
+
+.loading p {
+  margin: 0;
+  animation: blink 1.5s infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.app-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 2rem;
+  background-color: var(--header-bg);
+  border-bottom: var(--pixel-border);
+  color: white;
+  text-shadow: 2px 2px 0px #000;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #FFEB3B;
+  text-shadow: 3px 3px 0px #000;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  font-size: 0.8rem;
+}
+
+.btn-ledger {
+  padding: 0.75rem 1rem;
+  background-color: #3f51b5;
+  color: white;
+  border: var(--pixel-border);
+  box-shadow: var(--pixel-shadow);
+  cursor: pointer;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.8rem;
+  text-shadow: 2px 2px 0px #000;
+  transition: all 0.1s;
+}
+
+.logout-button {
+  padding: 0.75rem 1rem;
+  background-color: #f44336;
+  color: white;
+  border: var(--pixel-border);
+  box-shadow: var(--pixel-shadow);
+  cursor: pointer;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.8rem;
+  text-shadow: 2px 2px 0px #000;
+  transition: all 0.1s;
+}
+
+.btn-ledger:hover, .logout-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 6px 6px 0px #000;
+}
+
+.btn-ledger:active, .logout-button:active {
+  box-shadow: 0px 0px 0px #000;
+  transform: translateY(2px);
+}
+
+.app-main {
+  flex: 1;
+  padding: 2rem;
+  display: flex;
+  gap: 2rem;
+  overflow: hidden; /* Prevent scrolling on main, let children handle it */
+}
+
+.pixel-box {
+  border: var(--pixel-border, 4px solid #000);
+  box-shadow: var(--pixel-shadow, 4px 4px 0px #000);
+  background-color: white;
+}
+
+.app-sidebar {
+  width: 350px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.app-content {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.terrarium-placeholder {
+  text-align: center;
+  padding: 3rem;
+  max-width: 600px;
+  width: 100%;
+}
+
+.terrarium-placeholder p {
+  margin-bottom: 2rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.terrarium-placeholder img {
+  width: 128px;
+  height: 128px;
+  border: var(--pixel-border);
+}
