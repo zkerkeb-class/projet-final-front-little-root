@@ -121,14 +121,14 @@ export class Entity {
   }
 
   setBehaviour() {
-    const { isUserWatching, trustLevel, worldMap, hidingMap } = useWorldStore.getState();
+    const { isUserWatching, trustLevel, navigation, hiding } = useWorldStore.getState();
     const { activeEvents, currentState } = useEventStore.getState();
 
-    if (!hidingMap || !worldMap || this.target || Entity.BLOCKING_ACTIONS.includes(this.action || 'IDLE')) return;
+    if (!hiding || !navigation || this.target || Entity.BLOCKING_ACTIONS.includes(this.action || 'IDLE')) return;
     
     // SCARE: low trust and user is focused on the page
     if (isUserWatching && trustLevel < 50) {
-      if (hidingMap.isValid(this.position)) { // reached position and is properly hidden
+      if (hiding.isValid(this.position)) { // reached position and is properly hidden
         this.setAction('IDLE');
         console.log('[BRAIN] Hidden')
         return
@@ -136,7 +136,7 @@ export class Entity {
 
       // go hide directly
       this.setAction('SCARE');
-      this.target = getRandomWalkablePoint(hidingMap || worldMap);
+      this.target = getRandomWalkablePoint(hiding || navigation);
       this.metadata = { ...this.metadata, waypointQueue: [] };
 
       console.log('[BRAIN] Scared')
@@ -150,7 +150,7 @@ export class Entity {
       if (this.action !== 'GO_SLEEP') { // not going or sleeping
         if (Math.random() >= 0.2) return; // randomly go sleep
 
-        this.target = getRandomWalkablePoint(hidingMap || worldMap);
+        this.target = getRandomWalkablePoint(hiding || navigation);
         this.setAction('GO_SLEEP');
         this.metadata = { ...this.metadata, waypointQueue: [] };
 
@@ -179,7 +179,7 @@ export class Entity {
             useEntityStore.getState().add(new Entity(
               `flag_${event.id}`,
               'discovery_flag',
-              '/mound',
+              '/entities/mound',
               { x: this.position.x, y: this.position.y + 2 },
               this.depth,
               { eventId: event.id, itemType: event.itemType }
@@ -212,7 +212,7 @@ export class Entity {
         return;
       }
 
-      this.target = getRandomWalkablePoint(worldMap, true);
+      this.target = getRandomWalkablePoint(navigation, true);
       if (!this.target) return; // will try again after
 
       this.setAction('GO_SEEK');
@@ -239,36 +239,36 @@ export class Entity {
     // WANDER: default behaviour
     if (this.idleTill > Date.now()) return;
 
-    this.target = getRandomWalkablePoint(worldMap);
+    this.target = getRandomWalkablePoint(navigation);
     if (!this.target) return
     
     this.setAction('WANDER');
-    this.metadata = { ...this.metadata, waypointQueue: [ ...getDistractionWaypoints(this.position, this.target, worldMap, 3), this.target ] };
+    this.metadata = { ...this.metadata, waypointQueue: [ ...getDistractionWaypoints(this.position, this.target, navigation, 3), this.target ] };
 
     console.log('[BRAIN] Wander')
   }
 
   private setPath() {
-    const { worldMap } = useWorldStore.getState();
-    if (!worldMap) return;
+    const { navigation: navigation } = useWorldStore.getState();
+    if (!navigation) return;
     if (!this.target || this.path) return;
 
     if ( ( this.metadata?.waypointQueue?.length || 0 ) == 0 ) { // direct path
-      this.path = findPath(this.position, this.target, worldMap)
+      this.path = findPath(this.position, this.target, navigation)
       return;
     }
 
     this.path = []; // clumsy path
     let pos = this.position;
     for (const p of this.metadata!.waypointQueue!) {
-      this.path = this.path.concat(findPath(pos, p, worldMap))
+      this.path = this.path.concat(findPath(pos, p, navigation))
       pos = p
     }
   }
 
   private walk(dt: number) {
-    const { worldMap } = useWorldStore.getState();
-    if (!worldMap) return;
+    const { navigation: navigation } = useWorldStore.getState();
+    if (!navigation) return;
     if (!this.path || this.path.length === 0) {
       this.target = null;
       this.path = undefined;
@@ -293,7 +293,7 @@ export class Entity {
     this.side = dir === 0 || dir === 1 || dir === 5 ? null : dir < 5 ? 'right' : 'left';
 
     const toMove = Math.min(dist, this.speed * dt);
-    this.depth = worldMap.depthMap[Math.round(this.position.y) * worldMap.width + Math.round(this.position.x)];
+    this.depth = navigation.depthMap[Math.round(this.position.y) * navigation.width + Math.round(this.position.x)];
     this.position = { 
       x: this.position.x + (dx / dist) * toMove, 
       y: this.position.y + (dy / dist) * toMove
