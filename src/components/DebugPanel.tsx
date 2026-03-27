@@ -1,34 +1,28 @@
 import React from 'react';
 import { useWorldStore } from '../store/worldStore';
-import { useEventStore } from '../store/eventStore';
 import './DebugPanel.css';
-import { useEntityStore } from '../store/entityStore';
+import { useItemStore } from '../store/itemStore';
 
 export const DebugPanel: React.FC = () => {
   const worldStore = useWorldStore();
-  const entities = useEntityStore(state => state.entities);
-  const eventStore = useEventStore();
+  const { add: addItem, items } = useItemStore();
   
   const handleSimulateSpore = () => {
-    const gouda = entities.find(e => e.id === 'gouda-main');
-    if (!gouda || !worldStore.navigation) return;
-
     // We can simulate the server sending the event by adding it to the event store
-    const mockEventId = `mock_${Date.now()}`;
-    eventStore.add({
-      id: mockEventId,
-      type: 'hidden_object',
-      itemType: 'mushroom',
+    const mockItemId = `mock_${Date.now()}`;
+    addItem({
+      id: mockItemId,
+      type: 'mushroom',
       expiresAt: Date.now() + 60000
     });
-    worldStore.addLog(`[Server Event] Mocking SPORE_FOUND (${mockEventId})`);
+    worldStore.addLog(`[Server Event] Mocking SPORE_FOUND (${mockItemId})`);
   };
 
   return (
     <div className="debug-panel pixel-box">
       <h3>🛠 Sandbox God Mode</h3>
 
-      <div className="debug-section">
+      {/* <div className="debug-section">
         <h4>Atmosphere Override</h4>
         <div className="debug-slider">
           <label>Dusk ({Math.round(eventStore.atmosphereOpacities.dusk * 100)}%)</label>
@@ -54,7 +48,7 @@ export const DebugPanel: React.FC = () => {
             onChange={(e) => eventStore.setAtmosphereOpacities({ ...eventStore.atmosphereOpacities, dawn: parseFloat(e.target.value) })}
           />
         </div>
-      </div>
+      </div> */}
 
       <div className="debug-section">
         <h4>Entity Controls</h4>
@@ -103,6 +97,15 @@ export const DebugPanel: React.FC = () => {
             <div key={i} className="log-line">{log}</div>
           ))}
         </div>
+      </div>
+
+      {/* Event Notifications (Reminders/Spawns) */}
+      <div className="event-notifications">
+          {items.map(item => (
+              <div key={item.id} className="event-toast pixel-box">
+                🌟 Found: {item.type}!
+              </div>
+          ))}
       </div>
     </div>
   );

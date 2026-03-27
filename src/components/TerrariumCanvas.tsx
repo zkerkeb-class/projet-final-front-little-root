@@ -5,6 +5,7 @@ import { EntitySprite } from './EntitySprite';
 import { DebugOverlay } from './DebugOverlay';
 import { useEntityStore } from '../store/entityStore';
 import { useLayers } from '../hooks/useLayers.ts';
+import { Atmosphere } from './Atmosphere.tsx';
 
 interface TerrariumCanvasProps {
   duskOverlayUrl?: string;
@@ -20,21 +21,11 @@ export const TerrariumCanvas: React.FC<TerrariumCanvasProps> = () => {
   const [scale, setScale] = useState(1);
   
   const entities = useEntityStore(state => state.entities).sort((a, b) => a.position.y - b.position.y);
-  const navigation = useWorldStore(state => state.navigation);
-  const loadMask = useWorldStore(state => state.loadMask);
-  const setIsUserWatching = useWorldStore(state => state.setIsUserWatching);
-  const setMousePosition = useWorldStore(state => state.setMousePosition);
-
-  // const atmosphereOpacities = useEventStore(state => state.atmosphereOpacities);
-
-  // // Load Images
-  // const [duskImage] = useImage(duskOverlayUrl || '');
-  // const [nightImage] = useImage(nightOverlayUrl || '');
-  // const [dawnImage] = useImage(dawnOverlayUrl || '');
+  const { navigation, loadMask, setIsUserWatching, setMousePosition } = useWorldStore();
 
   useEffect(() => {
     if (!masks) return;
-    Object.entries(masks).forEach(([name, url]) => loadMask(url, name as keyof typeof masks));
+    Object.entries(masks).filter(([, value]) => value != null).forEach(([name, url]) => loadMask(url!, name as keyof typeof masks));
   }, [ masks, loadMask]);
 
   useEffect(() => {
@@ -112,16 +103,7 @@ export const TerrariumCanvas: React.FC<TerrariumCanvasProps> = () => {
             </React.Fragment>
           ))}
           
-          {/* Atmosphere Overlays (Top of the sandwich) */}
-          {/* {duskImage && atmosphereOpacities.dusk > 0 && (
-            <KonvaImage image={duskImage} width={navigation.width} height={navigation.height} globalCompositeOperation="multiply" opacity={atmosphereOpacities.dusk} listening={false} />
-          )}
-          {nightImage && atmosphereOpacities.night > 0 && (
-            <KonvaImage image={nightImage} width={navigation.width} height={navigation.height} globalCompositeOperation="multiply" opacity={atmosphereOpacities.night} listening={false} />
-          )}
-          {dawnImage && atmosphereOpacities.dawn > 0 && (
-            <KonvaImage image={dawnImage} width={navigation.width} height={navigation.height} globalCompositeOperation="multiply" opacity={atmosphereOpacities.dawn} listening={false} />
-          )} */}
+          <Atmosphere />
           
           {/* Debug Masks */}
           <DebugOverlay masks={masks} />

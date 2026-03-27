@@ -5,7 +5,7 @@ import type { Point } from '../utils/Pathfinder';
 import { useEntityStore } from '../store/entityStore';
 
 interface DebugOverlayProps {
-  masks: { navigation: ImageDataArray, hiding: ImageDataArray }
+  masks: { navigation: ImageDataArray | null, hiding: ImageDataArray | null }
 }
 
 const imageDataToCanvas = (
@@ -32,8 +32,8 @@ export const DebugOverlay: React.FC<DebugOverlayProps> = ({ masks }) => {
   const debug = useWorldStore(state => state.debug);
   
   const [hidingImage, navigationImage] = useMemo(() => !navigation ? [null, null] : [
-    imageDataToCanvas(masks.hiding, navigation.width, navigation.height),
-    imageDataToCanvas(masks.navigation, navigation.width, navigation.height)
+    masks.hiding ? imageDataToCanvas(masks.hiding, navigation.width, navigation.height): null,
+    masks.navigation ? imageDataToCanvas(masks.navigation, navigation.width, navigation.height): null
   ], [masks, navigation])
   if (!navigation) return null;
 

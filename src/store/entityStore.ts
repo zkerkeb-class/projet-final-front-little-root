@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { findPath, getDistractionWaypoints, getRandomWalkablePoint, type Point } from '../utils/Pathfinder';
 import { useWorldStore } from './worldStore';
-import { useEventStore } from './eventStore';
+import { useItemStore, type HiddenItem } from './itemStore';
 
 export interface PathMeta {
   waypointQueue: Point[];
@@ -13,8 +13,7 @@ export interface ItemMeta {
 }
 
 export interface GoalMeta {
-  targetEventId: string;
-  targetEventItemType: string;
+  item: HiddenItem;
 }
 
 export type Metadata = Partial<PathMeta & ItemMeta & GoalMeta>;
@@ -38,7 +37,7 @@ export const useEntityStore = create<EntitiesState>((set, get) => ({
   update: (id, updates) => set((state) => ({ entities: state.entities.map(e => e.id === id ? Object.assign(e, updates) as Entity : e) })),
 }));
 
-export class Entity {
+abstract class Entity {
   readonly id: string;
   readonly type: EntityType;
   readonly sprite: string;
@@ -49,13 +48,9 @@ export class Entity {
   metadata?: Metadata;
   path?: Point[];
 
-  animation: string = 'default';
   speed: number = 20;
   side: 'left' | 'right' | null = null;
-  private idleTill: number = Date.now();
-
-
-  static readonly BLOCKING_ACTIONS: Action[] = ['SEEK', 'DIG']
+  animation: string = 'default';
 
   constructor(id: string, type: EntityType, sprite: string, position: Point, depth: number, metadata?: Metadata) {
     this.id = id;
@@ -67,12 +62,12 @@ export class Entity {
     if (type === 'pet') this.setAction('WANDER')
   }
 
-  private update() {
+  protected update() {
     const store = useEntityStore.getState();
     store.update(this.id, this);
   }
 
-  private getDir(dest: Point) {
+  protected getDir(dest: Point) {
     const dx = dest.x - this.position.x;
     const dy = dest.y - this.position.y;
     if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) return 0
@@ -81,27 +76,9 @@ export class Entity {
     return ((Math.round(8 * angle / (2 * Math.PI) + 2) + 8) % 8) + 1;
   }
 
-  private anim(dir: number = 0) {
-    switch (this.action) { // Specific actions
-      // case 'SLEEP': return 'sleep';
-      case 'DIG': return 'dig';
-      case 'SEEK': return 'idle';
-      case 'IDLE': return this.animation === 'side' ? 'idle_side' : 'idle';
-    }
-
-    return dir === 0 ? 'idle' : 'side'; // TODO temporary missing animations
-    switch (dir) {
-      case 1: return 'up';
-      case 2: return 'up_side';
-      case 3: return 'side';
-      case 4: return 'down_side';
-      case 5: return 'down';
-      case 6: return 'down_side';
-      case 7: return 'left';
-      case 8: return 'up_side';
-      default: return 'idle';
-    }
-  
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  protected anim(_dir?: number): string {
+    return 'default';
   }
 
   setAction(action: Action) {
@@ -120,135 +97,7 @@ export class Entity {
     store.remove(this.id);
   }
 
-  setBehaviour() {
-    const { isUserWatching, trustLevel, navigation, hiding } = useWorldStore.getState();
-    const { activeEvents, currentState } = useEventStore.getState();
-
-    if (!hiding || !navigation || this.target || Entity.BLOCKING_ACTIONS.includes(this.action || 'IDLE')) return;
-    
-    // SCARE: low trust and user is focused on the page
-    if (isUserWatching && trustLevel < 50) {
-      if (hiding.isValid(this.position)) { // reached position and is properly hidden
-        this.setAction('IDLE');
-        console.log('[BRAIN] Hidden')
-        return
-      }
-
-      // go hide directly
-      this.setAction('SCARE');
-      this.target = getRandomWalkablePoint(hiding || navigation);
-      this.metadata = { ...this.metadata, waypointQueue: [] };
-
-      console.log('[BRAIN] Scared')
-      return;
-    }
-
-    // SLEEP: searches for a sleeping spot and then sleeps (give a bit of a timeout when the night falls by randomly trying to go sleep)
-    if (currentState === 'night' && !isUserWatching) {
-      if (this.action === 'SLEEP') return;
-
-      if (this.action !== 'GO_SLEEP') { // not going or sleeping
-        if (Math.random() >= 0.2) return; // randomly go sleep
-
-        this.target = getRandomWalkablePoint(hiding || navigation);
-        this.setAction('GO_SLEEP');
-        this.metadata = { ...this.metadata, waypointQueue: [] };
-
-        console.log('[BRAIN] Go sleep')
-        return;
-      }
-      
-      console.log('[BRAIN] Sleeping')
-      this.setAction('SLEEP');
-      return;
-    }
-
-    // SEARCH: when there exists a searchEvent find a search spot then idle and then dig
-    if (activeEvents.length > 0) {
-      if (this.action === 'DIG' || this.action === 'SEEK') return;
-
-      if (this.action === 'GO_SEEK') {
-        console.log('[BRAIN] Idle before digging (SEEK)')
-        this.setAction('SEEK');
-
-        const awaitDig = () => {
-          const eventStore = useEventStore.getState();
-          const event = eventStore.find(this.metadata?.targetEventId);
-          
-          if (event) {
-            useEntityStore.getState().add(new Entity(
-              `flag_${event.id}`,
-              'discovery_flag',
-              '/entities/mound',
-              { x: this.position.x, y: this.position.y + 2 },
-              this.depth,
-              { eventId: event.id, itemType: event.itemType }
-            ));
-
-            eventStore.remove(event.id);
-          }
-
-          this.setAction('IDLE');
-          this.idleTill = Date.now() + 1000 + Math.random() * 1000;
-          this.metadata = { 
-            ...this.metadata, 
-            waypointQueue: [], 
-            targetEventId: undefined, 
-            targetEventItemType: undefined 
-          };
-          this.update();
-        }
-
-
-        const awaitSeek = () => {
-          console.log('[BRAIN] Digging')
-          this.setAction('DIG');
-          this.update();
-
-          setTimeout(awaitDig, 2000);
-        }
-
-        setTimeout(awaitSeek, 2000);
-        return;
-      }
-
-      this.target = getRandomWalkablePoint(navigation, true);
-      if (!this.target) return; // will try again after
-
-      this.setAction('GO_SEEK');
-      const event = activeEvents[0];
-      this.metadata = { 
-        ...this.metadata, 
-        waypointQueue: [],
-        targetEventId: event.id,
-        targetEventItemType: event.itemType
-      };
-
-      console.log('[BRAIN] Go seek')
-      return;
-    }
-
-    // IDLE: a bit after wandering around
-    if (this.action === 'WANDER') {
-      this.idleTill = Date.now() + Math.random() * 10000;
-      console.log('[BRAIN] Idle')
-      this.setAction('IDLE');
-      return
-    }
-
-    // WANDER: default behaviour
-    if (this.idleTill > Date.now()) return;
-
-    this.target = getRandomWalkablePoint(navigation);
-    if (!this.target) return
-    
-    this.setAction('WANDER');
-    this.metadata = { ...this.metadata, waypointQueue: [ ...getDistractionWaypoints(this.position, this.target, navigation, 3), this.target ] };
-
-    console.log('[BRAIN] Wander')
-  }
-
-  private setPath() {
+  protected setPath() {
     const { navigation: navigation } = useWorldStore.getState();
     if (!navigation) return;
     if (!this.target || this.path) return;
@@ -266,7 +115,7 @@ export class Entity {
     }
   }
 
-  private walk(dt: number) {
+  protected walk(dt: number) {
     const { navigation: navigation } = useWorldStore.getState();
     if (!navigation) return;
     if (!this.path || this.path.length === 0) {
@@ -300,8 +149,183 @@ export class Entity {
     };
   }
 
-  tick(dt: number) {
-    if (this.type !== 'pet') return;
+  abstract tick(dt: number): void;
+}
+
+export class DiscoveryFlag extends Entity {
+
+  constructor(id: string, sprite: string, position: Point, depth: number, metadata?: Metadata) {
+    super(id, 'discovery_flag', sprite, position, depth, metadata);
+  }
+
+  shouldRemove() {
+    const { item } = this.metadata || {};
+    return Date.now() > (item?.expiresAt || 0);
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  tick(_dt: number): void {
+    if (this.shouldRemove()) this.remove();
+  }
+}
+
+export class Pet extends Entity {
+  private idleTill: number = Date.now();
+
+  static readonly BLOCKING_ACTIONS: Action[] = ['SEEK', 'DIG'];
+
+  constructor(id: string, sprite: string, position: Point, depth: number, metadata?: Metadata) {
+    super(id, 'pet', sprite, position, depth, metadata);
+  }
+
+  protected anim(dir: number = 0) {
+    switch (this.action) { // Specific actions
+      // case 'SLEEP': return 'sleep';
+      case 'DIG': return 'dig';
+      case 'SEEK': return 'idle';
+      case 'IDLE': return this.animation === 'side' ? 'idle_side' : 'idle';
+    }
+
+    return dir === 0 ? 'idle' : 'side'; // TODO temporary missing animations
+    switch (dir) {
+      case 1: return 'up';
+      case 2: return 'up_side';
+      case 3: return 'side';
+      case 4: return 'down_side';
+      case 5: return 'down';
+      case 6: return 'down_side';
+      case 7: return 'left';
+      case 8: return 'up_side';
+      default: return 'idle';
+    }
+  
+  }
+
+    setBehaviour() {
+    const { navigation, hiding, periodOfDay, isUserWatching, trustLevel } = useWorldStore.getState();
+    const { items } = useItemStore.getState();
+
+    if (!hiding || !navigation || this.target || Pet.BLOCKING_ACTIONS.includes(this.action || 'IDLE')) return;
+    
+    // SCARE: low trust and user is focused on the page
+    if (isUserWatching && trustLevel < 50) {
+      if (hiding.isValid(this.position)) { // reached position and is properly hidden
+        this.setAction('IDLE');
+        console.log('[BRAIN] Hidden')
+        return
+      }
+
+      // go hide directly
+      this.setAction('SCARE');
+      this.target = getRandomWalkablePoint(hiding || navigation);
+      this.metadata = { ...this.metadata, waypointQueue: [] };
+
+      console.log('[BRAIN] Scared')
+      return;
+    }
+
+    // SLEEP: searches for a sleeping spot and then sleeps (give a bit of a timeout when the night falls by randomly trying to go sleep)
+    if (periodOfDay() === 'night' && !isUserWatching) {
+      if (this.action === 'SLEEP') return;
+
+      if (this.action !== 'GO_SLEEP') { // not going or sleeping
+        if (Math.random() >= 0.2) return; // randomly go sleep
+
+        this.target = getRandomWalkablePoint(hiding || navigation);
+        this.setAction('GO_SLEEP');
+        this.metadata = { ...this.metadata, waypointQueue: [] };
+
+        console.log('[BRAIN] Go sleep')
+        return;
+      }
+      
+      console.log('[BRAIN] Sleeping')
+      this.setAction('SLEEP');
+      return;
+    }
+
+    // SEARCH: when there exists a searchEvent find a search spot then idle and then dig
+    if (items.length > 0) {
+      if (this.action === 'DIG' || this.action === 'SEEK') return;
+
+      if (this.action === 'GO_SEEK') {
+        console.log('[BRAIN] Idle before digging (SEEK)')
+        this.setAction('SEEK');
+        
+        const awaitDig = () => {
+          const itemStore = useItemStore.getState();
+          const item = itemStore.find(this.metadata?.item?.id);
+          
+          if (item) {
+            useEntityStore.getState().add(new DiscoveryFlag(
+              `flag_${item.id}`,
+              '/entities/mound',
+              { x: this.position.x, y: this.position.y + 2 },
+              this.depth,
+              { item }
+            ));
+
+            itemStore.remove(item.id);
+          }
+
+          this.setAction('IDLE');
+          this.idleTill = Date.now() + 1000 + Math.random() * 1000;
+          this.metadata = { 
+            ...this.metadata, 
+            waypointQueue: [], 
+            item: undefined
+          };
+          this.update();
+        }
+
+
+        const awaitSeek = () => {
+          console.log('[BRAIN] Digging')
+          this.setAction('DIG');
+          this.update();
+
+          setTimeout(awaitDig, 2000);
+        }
+
+        setTimeout(awaitSeek, 2000);
+        return;
+      }
+
+      this.target = getRandomWalkablePoint(navigation, true);
+      if (!this.target) return; // will try again after
+
+      this.setAction('GO_SEEK');
+      this.metadata = { 
+        ...this.metadata, 
+        waypointQueue: [],
+        item: items[0]
+      };
+
+      console.log('[BRAIN] Go seek')
+      return;
+    }
+
+    // IDLE: a bit after wandering around
+    if (this.action === 'WANDER') {
+      this.idleTill = Date.now() + Math.random() * 10000;
+      console.log('[BRAIN] Idle')
+      this.setAction('IDLE');
+      return
+    }
+
+    // WANDER: default behaviour
+    if (this.idleTill > Date.now()) return;
+
+    this.target = getRandomWalkablePoint(navigation);
+    if (!this.target) return
+    
+    this.setAction('WANDER');
+    this.metadata = { ...this.metadata, waypointQueue: [ ...getDistractionWaypoints(this.position, this.target, navigation, 3), this.target ] };
+
+    console.log('[BRAIN] Wander')
+  }
+
+  tick(dt: number): void {
     this.setBehaviour();
     this.setPath();
     this.walk(dt);

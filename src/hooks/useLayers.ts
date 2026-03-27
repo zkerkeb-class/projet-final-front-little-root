@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMarket } from "../store/marketStore";
 
-const getImageData = (images: HTMLImageElement[]): ImageDataArray => {
-    if (images.length === 0) throw new Error('No images provided');
+const getImageData = (images: HTMLImageElement[]): ImageDataArray | null => {
+    if (images.length === 0) return null;
 
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -18,7 +18,7 @@ const getImageData = (images: HTMLImageElement[]): ImageDataArray => {
   return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
 };
 
-type LayersTypes = [{ navigation: ImageDataArray, hiding: ImageDataArray } | null, ... HTMLImageElement[][]]
+type LayersTypes = [{ navigation: ImageDataArray | null, hiding: ImageDataArray | null } | null, ... HTMLImageElement[][]]
 
 
 export const useLayers = (): LayersTypes => {
@@ -76,7 +76,7 @@ export const useLayers = (): LayersTypes => {
         setResult([null]);
       }
     };
-
+    
     loadAll();
     return () => { isMounted = false; };
   }, [owned, ownsItem]);
