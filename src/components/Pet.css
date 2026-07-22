@@ -1,0 +1,47 @@
+.pet-container {
+  position: absolute;
+  bottom: 20px; /* Ground level in the terrarium */
+  transform: translateX(-50%);
+  transition: left 0.05s linear;
+  z-index: 15;
+}
+
+.pet-sprite {
+  width: 128px;
+  height: 128px;
+  background-image: url('/gouda_sprites.png');
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+}
+
+.pet-walk {
+  animation: pet-walk-anim 0.5s steps(4) infinite;
+}
+
+.pet-idle_user {
+  animation: pet-idle-user-anim 0.8s steps(4) infinite;
+}
+
+.pet-idle_right {
+  animation: pet-idle-right-anim 0.8s steps(4) infinite;
+}
+
+@keyframes pet-walk-anim {
+  from { background-position: 0px 0px; }
+  to { background-position: -512px 0px; }
+}
+
+@keyframes pet-idle-user-anim {
+  from { background-position: 0px -128px; }
+  to { background-position: -512px -128px; }
+}
+
+@keyframes pet-idle-right-anim {
+  from { background-position: 0px -256px; }
+  to { background-position: -512px -256px; }
+}
+
+.pet-flip {
+  transform: scaleX(-1);
+}

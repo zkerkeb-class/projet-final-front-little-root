@@ -1,0 +1,10 @@
+/* Reset default Vite styles that might interfere */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
