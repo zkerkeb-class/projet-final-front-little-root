@@ -151,7 +151,7 @@ export function TaskItem({ task, onComplete }: TaskItemProps) {
                     <span>Progress</span>
                     <span style={{ marginLeft: 'auto' }}> {Math.round((local_time_spent / task.estimatedMinutes!) * 100)}% </span>
                     <div style={{ flexBasis: '100%', backgroundColor: '#12311E', height: '.625rem', borderRadius: '8px', overflow: 'hidden'}}>
-                        <div style={{ width: `${Math.max(0, Math.min(100, (local_time_spent / task.estimatedMinutes) * 100))}%`, backgroundColor: 'var(--primary-color)', height: '100%' }}></div>
+                        <div style={{ width: `${Math.max(0, Math.min(100, (local_time_spent / task.estimatedMinutes!) * 100))}%`, backgroundColor: 'var(--primary-color)', height: '100%' }}></div>
                     </div>
                 </> : <></>}
                 {task.completionCount ? <span>Completed: {task.completionCount} times</span> : <></>}
@@ -161,6 +161,12 @@ export function TaskItem({ task, onComplete }: TaskItemProps) {
                         {overdue ? '+' : ''}
                         {formatTime((overdue ? -1 : 1) * (task.estimatedMinutes! - local_time_spent) * 60 * 1000)} {overdue ? 'overdue' : 'left'}
                     </span>
+                </> : <></>}
+                {status === 'cooldown' ? <>
+                    <div style={{ flexBasis: '100%' }}></div>
+                    <span>Restarts in:</span>
+                    <span className='material-symbols-rounded' style={{ fontSize: '16px', color: 'var(--text-color)', marginLeft: 'auto' }}>timer</span>
+                    <span>{formatTime(cooldown_time)}</span>
                 </> : <></>}
             </div>: <></>}
 
